@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+    <title>SCAMS+ Machine Learning Module</title>
+    <head>
+        <script id="2dVertexShader" type="notjs">
+            attribute vec4 a_position;
+            attribute vec3 a_color;
+            varying vec3 fragColor;
+            uniform vec3 translate;
+            uniform vec3 rotate;
+            uniform vec3 scale;
+                        
+            vec4 translation(vec4 curPosition){
+                mat4 translationMatrix = mat4(
+                    1.0,0.0,0.0,0.0,
+                    0.0,1.0,0.0,0.0,
+                    0.0,0.0,1.0,0.0,
+                    translate.x,translate.y,translate.z,1.0
+                );
+                return translationMatrix*curPosition;
+            }
+            vec4 rotation(vec4 curRotation){
+                vec3 c = cos(rotate);
+                vec3 s = sin(rotate);
+                mat4 xRotationMatrix = mat4(
+                    1.0,0.0,0.0,0.0,
+                    0.0,c.x,s.x,0.0,
+                    0.0,-1.0*s.x,c.x,0.0,
+                    0.0,0.0,0.0,1.0
+                );
+                mat4 yRotateMatrix = mat4(
+                    c.y,0.0,-1.0*s.y,0.0,
+                    0.0,1.0,0.0,0.0,
+                    s.y,0.0,c.y,0.0,
+                    0.0,0.0,0.0,1.0
+                );
+                mat4 zRotateMatrix = mat4(
+                    c.z,s.z,0.0,0.0,
+                    -1.0*s.z,c.z,0.0,0.0,
+                    0.0,0.0,1.0,0.0,
+                    0.0,0.0,0.0,1.0
+                );
+                return zRotateMatrix*yRotateMatrix*xRotationMatrix*curRotation;
+            }
+            vec4 scaleTransformation(vec4 curScale){
+                mat4 scaleMatrix = mat4(
+                    scale.x, 0.0, 0.0, 0.0,
+                    0.0, scale.y, 0.0, 0.0,
+                    0.0, 0.0, scale.z, 0.0,
+                    0.0, 0.0, 0.0, 1.0
+                );
+                return scaleMatrix*curScale;
+            }
+
+            void main(){
+                gl_Position = translation(rotation(scaleTransformation(a_position)));
+                fragColor = a_color;
+            }
+        </script>
+        <script id="2dFragmentShader" type="notjs">
+            precision mediump float;
+            varying vec3 fragColor;
+            void main(){
+                gl_FragColor = vec4(fragColor,1);
+            }
+        </script>
+        <script>
+            //Handle webgl canvas context
+            class webgl{
+                constructor(){
+                    //Create viewport on the canvas
+                    gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
+                    gl.clearColor(1,1,1,1);
+                    gl.clear(gl.CLEAR_BUFFER_BIT);
+
+                    //Enable z coordinates to matter
+                    gl.enable(gl.DEPTH_TEST);
+
+                    //Get Source code for shaders
+                    var vertexShaderSource = document.getElementById("2dVertexShader").text;
+                    var fragementShaderSource = document.getElementById("2dFragmentShader").text;
+
+                    //Create Shaders
+                    var vertexShader = this.createShader(gl.VERTEX_SHADER,vertexShaderSource);
+                    var fragmentShader = this.createShader(gl.FRAGMENT_SHADER,fragementShaderSource);
+
+                    //Create program on GPU to control shaders
+                    this.program = this.createProgram(vertexShader,fragmentShader);
+                    gl.useProgram(this.program);
+                }
+                createShader(type,source){
+                    //Use source code to create a type of shader, compile it, and return the shader
+                    var shader = gl.createShader(type);
+                    gl.shaderSource(shader,source);
+                    gl.compileShader(shader);
+
+                    //Check for error
+                    var sucess = gl.getShaderParameter(shader,gl.COMPILE_STATUS);
+                    if(sucess){ //If there wasn't one, return the shader
+                        return shader;
+                    }
+
+                    //If there was one, delete it
+                    console.error(gl.getShaderInfoLog(shader));
+                    gl.deleteShader(shader);
+                }
+                createProgram(vs,fs){
+                    //Create program, attach vertex shader(vs) and fragment shader(fs), link program, and return it
+                    var program = gl.createProgram();
+                    gl.attachShader(program,vs);
+                    gl.attachShader(program,fs);
+                    gl.linkProgram(program);
+                    
+                    //Check for error
+                    var sucess = gl.getProgramParameter(program,gl.LINK_STATUS);
+                    if(sucess){ //If there wasn't one, return the program
+                        return program;
+                    }
+
+                    //If there was one, delete it
+                    console.error(gl.getProgramInfoLog(program));
+                    gl.deleteProgram(program);
+                }
+            }
+
+            //General Object class with variables that all objects will have
+            class object{
+                constructor(){
+                    this.id; //Object Id
+                    this.prefab; //Object type
+                    this.vertices = []; //First 3 numbers are (x,y,z) and next 3 are rgb values
+                    this.indices = []; //Store how vertices connect using their indices in the vertices array
+                    this.buffer = gl.createBuffer(); //Create buffer used to send data to GPU
+                    this.indexBuffer = gl.createBuffer(); //Create buffer used to send index data to GPU
+                    this.primitiveType = gl.TRIANGLES; //Store what to render the object as
+                    this.loc = [0,0,0]; //Store x,y,z coordinates
+                    this.rot = [0,0,0]; //Store x,y,z rotations
+                    this.scale = [1,1,1]; //Store x,y,z scale factors
+                    this.collissionRadius = []; //Collision Radii used to determine if the player clicked on the object
+                    //this.bounds = null; //Bounds = How far away players can click until the game doesn't consider the object clicked
+                }
+
+                //Bind the vertices to the buffer
+                bindBuffer(){
+                    //Vertex Buffer
+                    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); //Assign buffer type
+                    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.vertices), gl.STATIC_DRAW); //Place vertices in buffer
+                    //Index Buffer
+                    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer); //Assign buffer type
+                    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(this.indices), gl.STATIC_DRAW); //Place indices in buffer
+                }
+
+                update(){}
+                handleCollision(object){}
+
+                //Render the player point. This places it on the screen
+                render(program) {
+                    //Reassign the buffer type in case it got assigned to something else
+                    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+
+                    //Render position
+                    //Render vertex positions
+                    var positionAttributeLocation = gl.getAttribLocation(program, "a_position"); //Get location of positions in memory
+                    gl.enableVertexAttribArray(positionAttributeLocation); //Tell the program where to start in the memory
+                    var size = 3; //Positions have 3 elements
+                    var type = gl.FLOAT;
+                    var normalize = false;
+                    var stride = 6 * Float32Array.BYTES_PER_ELEMENT; //Each vertex has 6 elements
+                    var offset = 0; //Start at beginning of array
+                    gl.vertexAttribPointer(positionAttributeLocation, size, type, normalize, stride, offset);
+
+                    //Render color
+                    //Render vertex colors(same process as above with different parameters)
+                    var colorAttributeLocation = gl.getAttribLocation(program, "a_color");
+                    gl.enableVertexAttribArray(colorAttributeLocation);
+                    //Colors are still composed of 3 elements, so no need to change size
+                    //Vertices are still composed of 6 elements, so no need to change stride
+                    offset = 3 * Float32Array.BYTES_PER_ELEMENT; //The only difference is that the program starts at the 3rd element of the array
+                    gl.vertexAttribPointer(colorAttributeLocation, size, type, normalize, stride, offset);
+
+                    //Handle Transformations
+                    var scaleLocation = gl.getUniformLocation(program,"scale");
+                    gl.uniform3fv(scaleLocation,new Float32Array(this.scale));
+                    var rotateLocation = gl.getUniformLocation(program,"rotate");
+                    gl.uniform3fv(rotateLocation,new Float32Array(this.rot));
+                    var translateLocation = gl.getUniformLocation(program,"translate");
+                    gl.uniform3fv(translateLocation,new Float32Array(this.loc));
+
+                    //Add to screen
+                    offset = 0;
+                    //Draw Shape
+                    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
+                    gl.drawElements(this.primitiveType, this.indices.length, gl.UNSIGNED_BYTE, offset);
+                }
+
+                move(){
+                    var temp = [0,0,0];
+                    for(let i = 0; i < 3; i++){
+                        temp[i] = this.location[i];
+                        temp[i] += this.velocity[i];
+                        this.rotation[i] += this.angularVelocity[i];
+                    }
+                    //If the object is about to move off the map, don't let it
+                    if(Math.abs(temp[0]) > 60 || Math.abs(temp[2]) > 60){
+                        return;
+                    }
+                    if(!this.isTrigger){ //If this object is not a trigger object
+                        var noCollision = true; //Assume there is no collision
+                        //Check all solid objects
+                        for(var i in mymain.solids){
+                            if(this == mymain.solids[i]){ //Skip this object
+                                continue;
+                            }
+                            //If this object collides with a solid object
+                            if(mymain.checkCollision(temp, this, mymain.solids[i].location, mymain.solids[i])){
+                                this.handleCollision(mymain.solids[i]); //Make that collision happen for this object
+                                try{ //If the other object wasn't deleted by the collission
+                                    mymain.solids[i].handleCollision(this); //Make that collision happen for that object
+                                }catch{}
+                                noCollision = false;
+                            }
+                        }
+                        //If no collision, move the object
+                        if(noCollision){
+                            for(let i = 0; i < 3; i++){
+                                this.location[i] = temp[i];
+                            }
+                        }
+                    }else{ //If this object IS a trigger object
+                        //Check all solid objects
+                        for(var i in mymain.solids){
+                            if(this == mymain.solids[i]){ //Skip this object
+                                continue;
+                            }
+                            //If this object collides with a solid object
+                            if(mymain.checkCollision(temp, this, mymain.solids[i].location, mymain.solids[i])){
+                                this.handleCollision(mymain.solids[i]); //Make that collision happen for this object
+                                try{ //If the other object wasn't deleted by the collision
+                                    mymain.solids[i].handleCollision(this); //Make that collision happen for that object
+                                }catch{}
+                                /*
+                                    EDGE CASE: When a monster crashes into a place where two walls meet, bad things will happen
+                                    It will detect it collided with the first wall and turn around
+                                    It will then detect it collided with the second wall and turn around again, back in the original orienation
+                                    It will then move forward and crash into the two walls again, continuing the cycle
+                                    Hence why after a trigger object hits a wall and handles colliding with it, it will then cease detecting collisitions
+                                */
+                                try{
+                                    /*if(mymain.solids[i].prefab == wall1 
+                                    || mymain.solids[i].prefab == wall2 
+                                    || mymain.solids[i].prefab == wallLight){
+                                        break;
+                                    }*/
+                                }catch{}
+                            }
+                        }
+                        //Check all trigger objects
+                        for(var i in mymain.triggers){
+                            if(this == mymain.triggers[i]){ //Skip this object
+                                continue;
+                            }
+                            //If this object collides with a trigger object
+                            if(mymain.checkCollision(temp, this, mymain.triggers[i].location, mymain.triggers[i])){
+                                this.handleCollision(mymain.triggers[i]); //Make that collision happen for this object
+                                try{ //If the other object wasn't deleted by the collission
+                                    mymain.triggers[i].handleCollision(this); //Make that collision happen for that object
+                                }catch{}
+                            }
+                        }
+                        //Move the object
+                        for(let i = 0; i < 3; i++){
+                            this.location[i] = temp[i];
+                        }
+                    }
+                }
+            }
+
+            //Square with a singular color(white by default)
+            class square extends object{
+                constructor(){
+                    super();
+                    this.color = [1.0, 1.0, 1.0];
+                }
+
+                //Create the square vertices based on the color
+                createSquare(){
+                    //Add vertices, indices, and collision radii
+                    this.vertices.push(
+                        0.05, 0.05, 0.0,    this.color[0], this.color[1], this.color[2],
+                        -0.05, 0.05, 0.0,   this.color[0], this.color[1], this.color[2],
+                        -0.05, -0.05, 0.0,  this.color[0], this.color[1], this.color[2],
+                        0.05, -0.05, 0.0,   this.color[0], this.color[1], this.color[2],
+                    );
+                    this.indices.push(
+                        0, 1, 2,
+                        0, 3, 2
+                    );
+                    this.collissionRadius.push(0.05, 0.05, 1);
+
+                    //Buffer vertex and index data
+                    this.bindBuffer();
+                }
+            }
+
+            //Grey background square
+            class greySquare extends square{
+                constructor(){
+                    super();
+
+                    this.color = [0.19, 0.19, 0.19];
+                    this.createSquare();
+                }
+            }
+
+            //Square on the grid
+            class gridSquare extends square{
+                constructor(){
+                    super();
+
+                    //Store the original color and triggered color
+                    this.originalColor = [0.02, 0.02, 0.55];
+                    this.triggeredColor = [0.02, 0.02, 0.87];
+
+                    //Set color to default grid color
+                    this.color = this.originalColor;
+                    this.createSquare();
+
+                    //By default, this square in the grid is empty(no square from a shape occupies this place in the grid)
+                    this.empty = true;
+
+                    //Keep track of the shape square that has this grid square
+                    this.curShapeSquare = null;
+                }
+
+                update(){
+                    //Change back to the original color if this object no longer the current shape square's grid square
+                    if(this.empty && this.curShapeSquare != null && this.curShapeSquare.curGridSquare != this){
+                        this.changeOriginalColor();
+                    }
+
+                    super.update();
+                }
+
+                //Change the grid square back to the original color
+                changeOriginalColor(){
+                    this.changeColor(this.originalColor);
+                }
+
+                //Change the grid square to its triggered color
+                changeTriggeredcolor(){
+                    this.changeColor(this.triggeredColor);
+                }
+
+                //Change the grid square's color
+                changeColor(color){
+                    //Reset indices, vertices, and collision radii
+                    this.vertices = [];
+                    this.indices = [];
+                    this.collissionRadius = [];
+
+                    //Rebuffer the indices with the new color
+                    this.color = color;
+                    this.createSquare();
+                }
+            }
+
+            //The squares being used to make up objects
+            class shapeSquare extends square{
+                constructor(){
+                    super();
+
+                    this.curGridSquare = null; //Current grid square that the shape square is lighting up
+                    this.distances = null; //Distance that this shape square is from its current grid square
+
+                    this.createSquare();
+                }
+
+                //Reset the current grid square because the shapeSquare is too far away from it
+                resetGridSquare(){
+                    if(this.curGridSquare == null){
+                        return;
+                    }
+                    //Reset the current grid square back to its original color and disregard it now
+                    this.curGridSquare.changeOriginalColor();
+                    this.curGridSquare = null;
+                    this.distances = null;
+                }
+
+                handleCollision(object){
+                    //Only evaluate grid squares
+                    if(object.prefab != gridSquare){
+                        return;
+                    }
+
+                    //Get the distance from this shape square to the incoming grid square
+                    var xDistance = Math.abs(object.loc[0] - this.loc[0]);
+                    var yDistance = Math.abs(object.loc[1] - this.loc[1]);
+
+                    //Store the distances if their smaller than the current grid shape square distances
+                    if(this.distances == null){
+                        this.distances = [xDistance, yDistance];
+                    }else{
+                        if(this.distances[0] < xDistance && this.distances[1] < yDistance){
+                            return;
+                        }
+                        this.resetGridSquare(); //Reset the current grid square to its normal color
+                    }
+
+                    //Because the distances of the object are smaller than the current grid square, make that square the current grid square
+                    this.curGridSquare = object; //Make the object the new grid square
+                    this.curGridSquare.changeTriggeredcolor();
+                    this.curGridSquare.curShapeSquare = this;
+                }
+            }
+
+            //The shape that will be clicked and dragged onto the grid (It's actually just a collection of squares)
+            class shape extends object{
+                constructor(){
+                    super();
+
+                    this.squareLocations = []; //Collection of square locations relative to the shape's perceived (0,0,0)
+                    this.squares = []; //Collection of squares
+                }
+
+                //Add the collection of squares to the screen in the proper locations relative to this shape
+                createShape(){
+                    for(var i = 0; i < this.squareLocations.length; i++){
+                        this.squares.push(mymain.addObject(0, shapeSquare, this.squareLocations[i], [0,0,0], mymain.squareScale));
+                    }
+                }
+
+                update(){
+                    //Move the squares to with the object
+                    for(var i in this.squares){
+                        var squareLoc = this.squares[i].loc;
+                        for(var j = 0; j < 3; j++){
+                            squareLoc[j] = this.loc[j] + this.squareLocations[i][j];
+                        }
+                    }
+                }
+
+                //Check if there is a valid spot for the shape on the grid(returns true/false)
+                checkValid(){
+                    return true;
+                }
+            }
+
+            //1x1 square of squares
+            class singleDot extends shape{
+                constructor(){
+                    super();
+
+                    this.collissionRadius = [0.1, 0.1, 0.1];
+
+                    //Add the singular square
+                    this.squareLocations.push([0,0,0]);
+                    this.createShape();
+                }
+            }
+
+            //Stack of 3 squares
+            class threeStack extends shape{
+                constructor(){
+                    super();
+
+                    this.collissionRadius = [0.1, 0.16, 0.1];
+
+                    //Add the singular square
+                    this.squareLocations.push(
+                        [0,0.11,0],
+                        [0,0,0],
+                        [0,-0.11,0]
+                    );
+                    this.createShape();
+                }
+            }
+
+            //Class that will serve as the main function
+            class main{
+                constructor(){
+                    this.webgl = new webgl();
+                    this.objects = []; //Array of objects
+                    this.grid = []; //Array representing the grid
+                    this.shapes = []; //Array of shapes that the player can click and drag
+                    this.allQuestions = []; //All the questions
+                    this.question = -1; //Start at the first question
+                    this.objectCounter = 0; //Count of objects ever spawned(used for making object ids)
+                    this.selectedShape = null; //Currently selected shape. Will move with the cursor when clicked
+                    this.spawnLocations = [[-0.5,0.0375,-0.1], [-0.5,0.0375+0.45,-0.1], [-0.5,0.0375-0.45,-0.1]]; //Shape spawn locations
+                    this.shapeCount = 0; //Number of shapes on the screen
+
+                    //Add the grey square to the background
+                    this.addObject(0, greySquare, [-0.5115, 0.0375, 0.1], [0, 0, 0], [7.7, 14, 1]);
+
+                    //Add the grid
+                    this.squareScale = [1,1,1];
+                    for(var i = 0; i < 8; i++){
+                        var x = (i * 0.11);
+                        for(var j = 0; j < 8; j++){
+                            var y = 0.425 - (0.11 * j);
+                            this.addObject(1, gridSquare, [x,y,0.1], [0,0,0], this.squareScale);
+                        }
+                    }
+
+                    //Get the all the questions and setup the first stage
+                    this.init();
+                }
+                async init(){
+                    await this.getAllQuestions(); //Get entire bank of questions from server
+                    this.spawnShapes(); //Spawn the first shapes
+                }
+
+                async getAllQuestions(){
+                    //Get entire bank of smishing questions from server
+                    var startTime = Date.now(); //Get start and end times to calculate RTT
+                    //Get questions
+                    var endTime = Date.now(); 
+                    var rtt = endTime - startTime;
+                    //console.log("/getMachineLearningAll Request RTTs:\nServer-Database Request RTT: "+result.rtt+"ms\nClient-Server Request RTT: "+rtt+"ms\n");
+                    //Add questions to the questions array
+                    var result = {
+                        questions: [
+                            {
+                                question: "The answer is A",
+                                answers: [
+                                    {answer: "A", correct: true},
+                                    {answer: "B", correct: false},
+                                    {answer: "C", correct: false},
+                                    {answer: "D", correct: false},
+                                ]
+                            },
+                            {
+                                question: "The answer is B",
+                                answers: [
+                                    {answer: "A", correct: false},
+                                    {answer: "B", correct: true},
+                                    {answer: "C", correct: false},
+                                    {answer: "D", correct: false},
+                                ]
+                            }
+                        ]
+                    }
+
+                    //Keep track of how many times each question was answered
+                    for(var i in result.questions){
+                        result.questions[i].answered = 0;
+                    }
+
+                    //Set the questions
+                    this.allQuestions = result.questions;
+                }
+
+                //Spawn the shapes
+                spawnShapes(){
+                    //Generate three shapes
+                    for(var i = 0; i < this.spawnLocations.length; i++){
+                        this.addObject(2, singleDot, this.spawnLocations[i], [0,0,0], this.squareScale);
+                    }
+                    this.shapeCount = 3;
+                }
+
+                //Set up the stage
+                setUpStage(){
+                    //Set up question
+                    this.question += 1;
+                    (document.getElementById("questionText")).innerText = (this.allQuestions[this.question]).question;
+                    for(var i = 0; i < 4; i++){
+                        var id = "option"+(i+1);
+                        document.getElementById(id).innerText = (this.allQuestions[this.question]).answers[i].answer;
+                    }
+
+                    //Reveal the question
+                    (document.getElementById("questions")).style.display = "flex";
+                    
+                    //Spawn the shapes under the question
+                    this.spawnShapes();
+                }
+
+                //See if the player clicked the right suspicious arrows.
+                submit(answer){
+                    
+                }
+
+                //Create a new object
+                addObject(type, prefab, loc, rot, scale){
+                    //Take in object type, its prefab code, and vertex coordinates, create the object, render, and return it
+                    var temp = new prefab; //Create Object
+
+                    //Set properties
+                    var id = "Object"+this.objectCounter;
+                    temp.id = id;
+                    this.objectCounter += 1;
+                    temp.prefab = prefab;        
+                    for(let i = 0; i < 3; i++){
+                        temp.loc[i] = loc[i];
+                        temp.rot[i] = (rot[i]/180)*Math.PI;
+                        temp.scale[i] = scale[i];
+                        temp.collissionRadius[i] *= scale[i];
+                    }
+
+                    //Add to proper array
+                    if(type == 0){
+                        this.objects[id] = temp;
+                    }else if(type == 1){
+                        this.grid[id] = temp
+                    }else if(type == 2){
+                        this.shapes[id] = temp;
+                    }else{
+                        console.log("Error, invalid type: "+type);
+                        return;
+                    }
+
+                    //Render all objects(including the new one)
+                    this.renderAll();
+
+                    //Return new object(just in case)
+                    return temp;
+                }
+
+                //Delete an object
+                removeObject(id){
+                    if(this.selectedShape != null && id == this.selectedShape.id){
+                        this.selectedShape = null;
+                    }
+
+                    if(id in this.objects){
+                        delete this.objects[id];
+                    }
+                    if(id in this.grid){
+                        delete this.grid[id];
+                    }
+                    if(id in this.shapes){
+                        //If this object is a shape, delete its squares first
+                        var shape = this.shapes[id];
+                        for(var i in shape.squares){
+                            this.removeObject(shape.squares[i].id);
+                        }
+                        delete this.shapes[id];
+                    }
+                }
+
+                //Handle when the mouse clicks on the screen
+                click(event){
+                    var coordinates = this.convert(event); //Convert to canvas coordinates
+                    if(isNaN(coordinates[0]) || isNaN(coordinates[1])){ //If the coordinates are invalid, return
+                        return;
+                    }
+
+                    //Check if the user has already selected a shape
+                    if(this.selectedShape != null){ //If they have, see if it can be placed on the grid
+                        //Check if all the selected shape's squares have a grid square
+                        var squares = this.selectedShape.squares;
+                        var valid = true;
+                        var gridSquares = []; //Keep track of how many unique grid squares there are
+                        for(var i in squares){
+                            if(squares[i].curGridSquare != null){
+                                //If the id of this grid square is already in the list of grid squares, it is not a unique grid square
+                                if(gridSquares[squares[i].curGridSquare.id]){
+                                    valid = false;
+                                    break;
+                                }
+                                gridSquares[squares[i].curGridSquare.id] = true;
+                                continue;
+                            }
+                            //If the square has no current grid square, it will be invalid
+                            valid = false;
+                            break;
+                        }
+
+                        //If one of the squares didn't have a grid square, do nothing
+                        if(!valid){
+                            return;
+                        }
+
+                        //Convert all grid squares into the same color as the shape and mark them not empty
+                        for(var i in squares){
+                            squares[i].curGridSquare.changeColor(squares[i].color);
+                            squares[i].curGridSquare.empty = false;
+                        }
+
+                        //Delete the currently selected shape
+                        this.removeObject(this.selectedShape.id);
+                        this.shapeCount -= 1;
+                    }else{ //If they haven't, see if they clicked on a shape
+                        for(var i in this.shapes){
+                            if(!this.pointClicked(this.shapes[i], coordinates)){
+                                continue;
+                            }
+                            //Select the first clicked shape
+                            this.selectedShape = this.shapes[i];
+                            break;
+                        }
+                    }
+                }
+
+                //Takes in an object and sees if the curser clicked on it
+                pointClicked(object, curser){
+                    var xDistance = Math.abs(object.loc[0]-curser[0]);
+                    var yDistance = Math.abs(object.loc[1]-curser[1]);
+                    return (xDistance <= object.collissionRadius[0] && yDistance <= object.collissionRadius[1]);
+                }
+
+                //Handle when the mouse moved on the screen
+                move(event){
+                    var coordinates = this.convert(event); //Convert to canvas coordinates
+                    if(isNaN(coordinates[0]) || isNaN(coordinates[1])){ //If the coordinates are invalid, return
+                        return;
+                    }
+
+                    //Don't do anything if no selected shape
+                    if(this.selectedShape == null){
+                        return;
+                    }
+
+                    //Move the selected shape with the cursor
+                    this.selectedShape.loc = [coordinates[0], coordinates[1], this.selectedShape.loc[2]];
+                    
+                    //Check if any of the shape's squares hit any of the grid squares
+                    var squares = this.selectedShape.squares;
+                    for(var i in squares){
+                        var collided = false; //Keep track of if this square collided with and grid squares this frame
+                        for(var j in this.grid){
+                            //Don't bother with grid squares that already have a square in them
+                            if(!this.grid[j].empty){
+                                continue;
+                            }
+
+                            //Check collision
+                            if(!this.checkCollision(squares[i], this.grid[j])){
+                                continue;
+                            }
+                            //If the grid square and shape square are colliding, perhaps turn trigger the grid square
+                            squares[i].handleCollision(this.grid[j]);
+                            collided = true; //Mark that the square collided with a grid square
+                        }
+                        
+                        //If this square never collided with a grid square, reset its grid square
+                        if(!collided){
+                            squares[i].resetGridSquare();
+                        }
+                    }
+                }
+
+                convert(event){ //Convert window coordinates to canvas coordinates to webgl coordinates
+                    var clickX = event.clientX;
+                    var clickY = event.clientY;
+                    var rect = canvas.getBoundingClientRect();
+                    var realX = clickX - rect.left;
+                    var realY = clickY - rect.top;
+                    var x = -1 + 2*realX/rect.width;
+                    var y = -1 + 2*(rect.height-realY)/rect.height;
+                    return [x,y];
+                }
+
+                //Update every object every frame
+                updateAll(){
+                    for(var i in this.objects){
+                        this.objects[i].update();
+                    }
+                    for(var i in this.grid){
+                        this.grid[i].update();
+                    }
+                    for(var i in this.shapes){
+                        this.shapes[i].update();
+                    }
+
+                    //Check to see if all the shapes have been removed from the screen
+                    if(this.shapeCount <= 0){
+                        this.setUpStage();
+                    }
+                }
+
+                //Render every object every frame
+                renderAll(){
+                    //Clear the screen and then render all objects
+                    gl.clearColor(0.02, 0.02, 0.25, 1);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    for(var i in this.objects){ //Render every object
+                        this.objects[i].render(this.webgl.program);
+                    }
+                    for(var i in this.grid){
+                        this.grid[i].render(this.webgl.program);
+                    }
+                    for(var i in this.shapes){
+                        this.shapes[i].render(this.webgl.program);
+                    }
+                }
+
+                //Check if objects collide
+                checkCollision(object1, object2){
+                    //Get the range of the x, y, and z collision radii
+                    var xRange = object1.collissionRadius[0] + object2.collissionRadius[0];
+                    var yRange = object1.collissionRadius[1] + object2.collissionRadius[1];
+                    var zRange = object1.collissionRadius[2] + object2.collissionRadius[2];
+                    //If x, y, and z distances are less than their collision radii put together, return true
+                    var xDistance = Math.abs(object1.loc[0]-object2.loc[0]);
+                    var yDistance = Math.abs(object1.loc[1]-object2.loc[1]);
+                    var zDistance = Math.abs(object1.loc[2]-object2.loc[2]);
+                    if(xDistance < xRange && yDistance < yRange && zDistance < zRange){
+                        return true;
+                    }
+                    return false;
+                }
+
+                //Static functions for handling player input
+                static leftClick(event){
+                    mymain.click(event);
+                }
+                static mouseMove(event){
+                    mymain.move(event);
+                }
+
+                //Do this loop every frame
+                static mainLoop(){
+                    mymain.updateAll();
+                    mymain.renderAll();
+                    requestAnimationFrame(main.mainLoop);
+                }
+
+            }
+        </script>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js" integrity="sha384-ndDqU0Gzau9qJ1lfW4pNLlhNTkCfHzAVBReH9diLvGRem5+R9g2FzA8ZGN954O5Q" crossorigin="anonymous"></script>
+        <link rel="stylesheet" href="../../styles.css">
+        <style>
+            canvas.forBadPackets{
+                display: block;
+                background: #020231;
+            }
+            div.menuForBadPackets{
+                height: 96vh;
+                width: 90%;
+            }
+            div.forBadPackets{
+                align-items: center;
+            }
+            p.machineLearningQuestions{
+                display: flex;
+                justify-content: flex-start;
+                color: white;
+                position: fixed;
+                transform:translate(-50%, -50%);
+                top: 15%;
+                left: 35%;
+            }
+            div.flexForBadPackets{
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-evenly;
+            }
+            div.uiDiv{
+                flex-direction: column;
+                align-items: flex-start;
+                position: fixed;
+                transform:translate(-50%, -50%);
+                top: 80%;
+                left: 26%;
+            }
+            div.mlQuestions{
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-start;
+                align-items: center;
+                position: fixed;
+                top: 50%;
+                left: 41%;
+                transform:translate(-50%, -50%);
+                border: 3px solid black;
+                background-color: white;
+                height: 60%;
+                min-width: 15%;
+            }
+            button.forMl{
+                width: max-content;
+                min-width: 30%;
+                padding: 1%;
+                background-color: lime;
+                border: 2px solid black;
+                margin: 2px;
+                font-family: 'Tahoma';
+                color: black;
+                font-size: 0.9rem;
+                font-weight: normal;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="menuForBadPackets">
+            <p id="score" class="machineLearningQuestions">Score</p>
+            <div id="questions" class="mlQuestions" style="display: none;">
+                <p id="questionText">Question</p>
+                <button id="option1" class="forMl" onclick="mymain.submit(0)">Answer</button>
+                <button id="option2" class="forMl" onclick="mymain.submit(1)">Answer</button>
+                <button id="option3" class="forMl" onclick="mymain.submit(2)">Answer</button>
+                <button id="option4" class="forMl" onclick="mymain.submit(3)">Answer</button>
+            </div>
+            <div class="flexForBadPackets" style="flex-direction: column;">
+                <h1 style="margin: 0px;">Machine Learning</h1>
+                <canvas id="canvas" class="forBadPackets" width="550" height="550"></canvas>
+                <script>
+                    const canvas = document.getElementById("canvas");
+                    const gl = canvas.getContext("webgl");
+                    const mymain = new main;
+
+                    canvas.addEventListener("click", main.leftClick);
+                    canvas.addEventListener("touchstart", main.leftClick); //For mobile devices
+                    canvas.addEventListener("mousemove", main.mouseMove);
+                    requestAnimationFrame(main.mainLoop);
+
+                    var track = true;
+                    function hide(){
+                        if(!track){
+                            document.getElementById("questions").style.display = "flex";
+                        }else{
+                            document.getElementById("questions").style.display = "none";
+                        }
+                        track = !track;
+                    }
+                </script>
+                <div style="display: flex; align-items: left; flex-direction: column; margin-top: 2px;">
+                    <button class="badPackets" onclick=hide()>Save and Quit</button>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>
