@@ -300,6 +300,18 @@
                     //Buffer vertex and index data
                     this.bindBuffer();
                 }
+
+                //Change the square's color
+                changeColor(color){
+                    //Reset indices, vertices, and collision radii
+                    this.vertices = [];
+                    this.indices = [];
+                    this.collissionRadius = [];
+
+                    //Rebuffer the indices with the new color
+                    this.color = color;
+                    this.createSquare();
+                }
             }
 
             //Grey background square
@@ -348,19 +360,7 @@
 
                 //Change the grid square to its triggered color
                 changeTriggeredcolor(){
-                    this.changeColor(this.triggeredColor);
-                }
-
-                //Change the grid square's color
-                changeColor(color){
-                    //Reset indices, vertices, and collision radii
-                    this.vertices = [];
-                    this.indices = [];
-                    this.collissionRadius = [];
-
-                    //Rebuffer the indices with the new color
-                    this.color = color;
-                    this.createSquare();
+                    //this.changeColor(this.triggeredColor);
                 }
             }
 
@@ -424,8 +424,14 @@
 
                 //Add the collection of squares to the screen in the proper locations relative to this shape
                 createShape(){
+                    //Choose the color of the shape
+                    var colors = [[1,1,0], [0,1,0], [0,1,1], [1,0,1]];
+                    var chosenColor = Math.floor(Math.random() * ((colors.length - 1) - 0 + 1) + 0);
                     for(var i = 0; i < this.squareLocations.length; i++){
-                        this.squares.push(mymain.addObject(0, shapeSquare, this.squareLocations[i], [0,0,0], mymain.squareScale));
+                        //Create the new square and set its color to be the chosen color
+                        var newSquare = mymain.addObject(0, shapeSquare, this.squareLocations[i], [0,0,0], mymain.squareScale);
+                        newSquare.changeColor(colors[chosenColor]);
+                        this.squares.push(newSquare);
                     }
                 }
 
@@ -488,6 +494,7 @@
                     this.selectedShape = null; //Currently selected shape. Will move with the cursor when clicked
                     this.spawnLocations = [[-0.5,0.0375,-0.1], [-0.5,0.0375+0.45,-0.1], [-0.5,0.0375-0.45,-0.1]]; //Shape spawn locations
                     this.shapeCount = 0; //Number of shapes on the screen
+                    this.score = 0; //Game score
 
                     //Add the grey square to the background
                     this.addObject(0, greySquare, [-0.5115, 0.0375, 0.1], [0, 0, 0], [7.7, 14, 1]);
@@ -527,7 +534,8 @@
                                     {answer: "B", correct: false},
                                     {answer: "C", correct: false},
                                     {answer: "D", correct: false},
-                                ]
+                                ],
+                                feedback: "The correct answer was A"
                             },
                             {
                                 question: "The answer is B",
@@ -536,7 +544,8 @@
                                     {answer: "B", correct: true},
                                     {answer: "C", correct: false},
                                     {answer: "D", correct: false},
-                                ]
+                                ],
+                                feedback: "The correct answer was B"
                             }
                         ]
                     }
@@ -553,8 +562,10 @@
                 //Spawn the shapes
                 spawnShapes(){
                     //Generate three shapes
+                    var prefabs = [singleDot, threeStack];
                     for(var i = 0; i < this.spawnLocations.length; i++){
-                        this.addObject(2, singleDot, this.spawnLocations[i], [0,0,0], this.squareScale);
+                        var chosenPrefab = prefabs[Math.floor(Math.random() * ((prefabs.length - 1) - 0 + 1) + 0)];
+                        this.addObject(2, chosenPrefab, this.spawnLocations[i], [0,0,0], this.squareScale);
                     }
                     this.shapeCount = 3;
                 }
@@ -563,6 +574,11 @@
                 setUpStage(){
                     //Set up question
                     this.question += 1;
+                    if(this.question >= this.allQuestions.length){
+                        this.question = 0;
+                    }
+
+                    //Place it on the screen
                     (document.getElementById("questionText")).innerText = (this.allQuestions[this.question]).question;
                     for(var i = 0; i < 4; i++){
                         var id = "option"+(i+1);
@@ -571,14 +587,65 @@
 
                     //Reveal the question
                     (document.getElementById("questions")).style.display = "flex";
-                    
-                    //Spawn the shapes under the question
-                    this.spawnShapes();
+
+                    //Hide the continue part
+                    (document.getElementById("continue")).style.display = "none";
+
+                    //Enable the buttons
+                    for(var i = 0; i < 4; i++){
+                        document.getElementById("option"+(i+1)).disabled = false;
+                    }
                 }
 
-                //See if the player clicked the right suspicious arrows.
+                //Player submits their answer
                 submit(answer){
-                    
+                    //See if the answer was correct
+                    this.isCorrect = this.allQuestions[this.question].answers[answer].correct;
+                    var feedbackDiv = (document.getElementById("feedback"));
+                    if(this.isCorrect){
+                        //Update the number of times the question was answered correctly
+                        this.allQuestions[this.question].answered += 1;
+                        
+                        //Update feedback
+                        feedbackDiv.style.color = "green";
+                        feedbackDiv.innerText = "Correct!";
+
+                        //Add 2 to score
+                        this.updateScore(2);
+                    }else{
+                        //Update the number of times the question was answered correctly
+                        this.allQuestions[this.question].answered = 0;
+
+                        //Update feedback
+                        feedbackDiv.style.color = "red";
+                        feedbackDiv.innerText = this.allQuestions[this.question].feedback;
+
+                        //Substract 2 from score
+                        this.updateScore(-2);
+                    }
+
+                    //Reveal feedback
+                    (document.getElementById("continue")).style.display = "block";
+
+                    //Disable the buttons
+                    for(var i = 0; i < 4; i++){
+                        document.getElementById("option"+(i+1)).disabled = true;
+                    }
+                }
+
+                //Continue the game after a question's feedback was viewed
+                continue(){
+                    //If the player was correct, hide the questions. If not, make them answer a new question
+                    if(this.isCorrect){
+                        (document.getElementById("questions")).style.display = "none";
+                    }else{
+                        this.setUpStage();
+                    }
+                }
+
+                updateScore(change){
+                    this.score = Math.max(this.score + change, 0);
+                    (document.getElementById("score")).innerText = "Score: "+this.score;
                 }
 
                 //Create a new object
@@ -659,7 +726,7 @@
                                     valid = false;
                                     break;
                                 }
-                                gridSquares[squares[i].curGridSquare.id] = true;
+                                gridSquares[squares[i].curGridSquare.id] = squares[i].curGridSquare;
                                 continue;
                             }
                             //If the square has no current grid square, it will be invalid
@@ -677,6 +744,9 @@
                             squares[i].curGridSquare.changeColor(squares[i].color);
                             squares[i].curGridSquare.empty = false;
                         }
+
+                        //Since a new shape has been placed, see if a row or column formed
+                        
 
                         //Delete the currently selected shape
                         this.removeObject(this.selectedShape.id);
@@ -767,6 +837,7 @@
                     //Check to see if all the shapes have been removed from the screen
                     if(this.shapeCount <= 0){
                         this.setUpStage();
+                        this.spawnShapes();
                     }
                 }
 
@@ -869,7 +940,7 @@
                 border: 3px solid black;
                 background-color: white;
                 height: 60%;
-                min-width: 15%;
+                width: 15%;
             }
             button.forMl{
                 width: max-content;
@@ -883,17 +954,31 @@
                 font-size: 0.9rem;
                 font-weight: normal;
             }
+            p.feedback{
+                margin: 0px; 
+                margin-top: 5px; 
+                text-wrap: wrap;
+                margin: 2px;
+                font-family: 'Tahoma';
+                color: black;
+                font-size: 1rem;
+                font-weight: normal;
+            }
         </style>
     </head>
     <body>
         <div class="menuForBadPackets">
-            <p id="score" class="machineLearningQuestions">Score</p>
+            <p id="score" class="machineLearningQuestions">Score: 0</p>
             <div id="questions" class="mlQuestions" style="display: none;">
                 <p id="questionText">Question</p>
                 <button id="option1" class="forMl" onclick="mymain.submit(0)">Answer</button>
                 <button id="option2" class="forMl" onclick="mymain.submit(1)">Answer</button>
                 <button id="option3" class="forMl" onclick="mymain.submit(2)">Answer</button>
                 <button id="option4" class="forMl" onclick="mymain.submit(3)">Answer</button>
+                <div id="continue">
+                    <p id="feedback" class="feedback">Feedback</p><br>
+                    <button class="forMl" onclick="mymain.continue()">Continue</button>
+                </div>
             </div>
             <div class="flexForBadPackets" style="flex-direction: column;">
                 <h1 style="margin: 0px;">Machine Learning</h1>
@@ -919,7 +1004,7 @@
                     }
                 </script>
                 <div style="display: flex; align-items: left; flex-direction: column; margin-top: 2px;">
-                    <button class="badPackets" onclick=hide()>Save and Quit</button>
+                    <button class="badPackets" onclick="hide()">Save and Quit</button>
                 </div>
             </div>
         </div>
