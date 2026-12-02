@@ -556,9 +556,17 @@
                         ]
                     }
 
-                    //Keep track of how many times each question was answered
+                    //Go through each question and add some things
                     for(var i in result.questions){
+                        //Keep track of how many times it was answered
                         result.questions[i].answered = 0;
+
+                        //I know this is repeated information, but having the answer is good too
+                        for(var j in result.questions[i].answers){
+                            if(result.questions[i].answers[j].correct){
+                                result.questions[i].answer = result.questions[i].answers[j].answer;
+                            }
+                        }
                     }
 
                     //Set the questions
@@ -568,7 +576,7 @@
                 //Spawn the shapes
                 spawnShapes(){
                     //Generate three shapes
-                    var prefabs = [singleDot];
+                    var prefabs = [singleDot, threeStack];
                     for(var i = 0; i < this.spawnLocations.length; i++){
                         var chosenPrefab = prefabs[Math.floor(Math.random() * ((prefabs.length - 1) - 0 + 1) + 0)];
                         this.addObject(2, chosenPrefab, this.spawnLocations[i], [0,0,0], this.squareScale);
@@ -583,13 +591,10 @@
                     if(this.question >= this.allQuestions.length){
                         this.question = 0;
                     }
+                    var chosenQuestion = this.allQuestions[this.question];
 
                     //Place it on the screen
-                    (document.getElementById("questionText")).innerText = (this.allQuestions[this.question]).question;
-                    for(var i = 0; i < 4; i++){
-                        var id = "option"+(i+1);
-                        document.getElementById(id).innerText = (this.allQuestions[this.question]).answers[i].answer;
-                    }
+                    (document.getElementById("questionText")).innerText = chosenQuestion.question;
 
                     //Reveal the question
                     (document.getElementById("questions")).style.display = "flex";
@@ -597,16 +602,54 @@
                     //Hide the continue part
                     (document.getElementById("continue")).style.display = "none";
 
-                    //Enable the buttons
-                    for(var i = 0; i < 4; i++){
-                        document.getElementById("option"+(i+1)).disabled = false;
+                    //Depending on how many times the player has answer this question, reveal either the buttons or the text box
+                    if(chosenQuestion.answered < 3){
+                        //Reveal and enable the buttons
+                        (document.getElementById("buttonAnswer")).style.display = "flex";
+                        for(var i = 0; i < 4; i++){
+                            var id = "option"+(i+1);
+                            document.getElementById(id).innerText = chosenQuestion.answers[i].answer;
+                            document.getElementById(id).disabled = false;
+                        }
+
+                        //Hide the text box
+                        (document.getElementById("textAnswer")).style.display = "none";
+                    }else{
+                        //Reveal and enable the text div
+                        (document.getElementById("textAnswer")).style.display = "flex";
+                        (document.getElementById("textBox")).disabled = false;
+                        (document.getElementById("submitText")).disabled = false;
+
+                        //Hide the question buttons
+                        (document.getElementById("buttonAnswer")).style.display = "none";
                     }
                 }
 
                 //Player submits their answer
                 submit(answer){
-                    //See if the answer was correct
-                    this.isCorrect = this.allQuestions[this.question].answers[answer].correct;
+                    // Handle the question based on how many times it was answered
+                    var currentQuestion = this.allQuestions[this.question];
+
+                    //See if the answer was correct and disable answer inputs
+                    this.isCorrect = true;
+                    if(currentQuestion.answered < 3){
+                        this.isCorrect = (currentQuestion.answers[answer].correct);
+
+                        //Disable the buttons
+                        for(var i = 0; i < 4; i++){
+                            document.getElementById("option"+(i+1)).disabled = true;
+                        }
+                    }else{
+                        var submittedAnswer = (document.getElementById("textBox").value).toLowerCase();
+                        var correctAnswer = (currentQuestion.answer).toLowerCase();
+                        this.isCorrect = (submittedAnswer == correctAnswer);
+
+                        //Disable the inputs
+                        (document.getElementById("textBox")).disabled = true;
+                        (document.getElementById("submitText")).disabled = true;
+                    }
+
+                    //Handle if the answer was correct or incorrect
                     var feedbackDiv = (document.getElementById("feedback"));
                     if(this.isCorrect){
                         //Update the number of times the question was answered correctly
@@ -632,11 +675,6 @@
 
                     //Reveal feedback
                     (document.getElementById("continue")).style.display = "block";
-
-                    //Disable the buttons
-                    for(var i = 0; i < 4; i++){
-                        document.getElementById("option"+(i+1)).disabled = true;
-                    }
                 }
 
                 //Continue the game after a question's feedback was viewed
@@ -809,13 +847,13 @@
                         for(var i in rows){
                             this.updateScore(8);
                             for(var j = 0; j < 8; j++){
-                                this.grid["Object"+(columns[i] + (j * 8))].reset();
+                                this.grid["Object"+(rows[i] + (j * 8))].reset();
                             }
                         }
                         for(var i in columns){
                             this.updateScore(8);
                             for(var j = 0; j < 8; j++){
-                                this.grid["Object"+((rows[i] * 8) + j)].reset();
+                                this.grid["Object"+((columns[i] * 8) + j)].reset();
                             }
                         }
                         
@@ -1014,6 +1052,15 @@
                 height: 60%;
                 width: 15%;
             }
+            div.buttonsDiv{
+                display: flex; 
+                flex-direction: column; 
+                justify-content: flex-start; 
+                align-items: center; 
+                width: 100%; 
+                height: max-content;
+                margin-top: 5px;
+            }
             button.forMl{
                 width: max-content;
                 min-width: 30%;
@@ -1043,12 +1090,18 @@
             <p id="score" class="machineLearningQuestions">Score: 0</p>
             <div id="questions" class="mlQuestions" style="display: none;">
                 <p id="questionText">Question</p>
-                <button id="option1" class="forMl" onclick="mymain.submit(0)">Answer</button>
-                <button id="option2" class="forMl" onclick="mymain.submit(1)">Answer</button>
-                <button id="option3" class="forMl" onclick="mymain.submit(2)">Answer</button>
-                <button id="option4" class="forMl" onclick="mymain.submit(3)">Answer</button>
+                <div id="buttonAnswer" class="buttonsDiv">
+                    <button id="option1" class="forMl" onclick="mymain.submit(0)">Answer</button>
+                    <button id="option2" class="forMl" onclick="mymain.submit(1)">Answer</button>
+                    <button id="option3" class="forMl" onclick="mymain.submit(2)">Answer</button>
+                    <button id="option4" class="forMl" onclick="mymain.submit(3)">Answer</button>
+                </div>
+                <div id="textAnswer" class="buttonsDiv">
+                    <input type="text" id="textBox" style="margin-top: 10px; margin-bottom: 10px; width: 80%;">
+                    <button id="submitText" class="forMl" onclick="mymain.submit(-1)">Submit</button>
+                </div>
                 <div id="continue">
-                    <p id="feedback" class="feedback">Feedback</p><br>
+                    <p id="feedback" class="feedback">Feedback</p>
                     <button class="forMl" onclick="mymain.continue()">Continue</button>
                 </div>
             </div>
@@ -1065,18 +1118,19 @@
                     canvas.addEventListener("mousemove", main.mouseMove);
                     requestAnimationFrame(main.mainLoop);
 
-                    var track = true;
-                    function hide(){
-                        if(!track){
-                            document.getElementById("questions").style.display = "flex";
-                        }else{
-                            document.getElementById("questions").style.display = "none";
-                        }
-                        track = !track;
+                    function restart(){
+                        
+                    }
+
+                    //Save the score and return to the menu
+                    function saveAndQuit(){
+                        var score = JSON.parse(sessionStorage.getItem("currentScore")) + mymain.score;
+                        sessionStorage.setItem("currentScore", JSON.stringify(score));
+                        window.location.href = "../menu.html";
                     }
                 </script>
                 <div style="display: flex; align-items: left; flex-direction: column; margin-top: 2px;">
-                    <button class="badPackets" onclick="hide()">Save and Quit</button>
+                    <button class="badPackets" onclick="saveAndQuit()">Save and Quit</button>
                 </div>
             </div>
         </div>
