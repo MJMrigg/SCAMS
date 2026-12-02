@@ -353,6 +353,12 @@
                     super.update();
                 }
 
+                //Reset the square to its original state
+                reset(){
+                    this.changeOriginalColor();
+                    this.empty = true;
+                }
+
                 //Change the grid square back to the original color
                 changeOriginalColor(){
                     this.changeColor(this.originalColor);
@@ -496,9 +502,6 @@
                     this.shapeCount = 0; //Number of shapes on the screen
                     this.score = 0; //Game score
 
-                    //Add the grey square to the background
-                    this.addObject(0, greySquare, [-0.5115, 0.0375, 0.1], [0, 0, 0], [7.7, 14, 1]);
-
                     //Add the grid
                     this.squareScale = [1,1,1];
                     for(var i = 0; i < 8; i++){
@@ -508,6 +511,9 @@
                             this.addObject(1, gridSquare, [x,y,0.1], [0,0,0], this.squareScale);
                         }
                     }
+
+                    //Add the grey square to the background
+                    this.addObject(0, greySquare, [-0.5115, 0.0375, 0.1], [0, 0, 0], [7.7, 14, 1]);
 
                     //Get the all the questions and setup the first stage
                     this.init();
@@ -562,7 +568,7 @@
                 //Spawn the shapes
                 spawnShapes(){
                     //Generate three shapes
-                    var prefabs = [singleDot, threeStack];
+                    var prefabs = [singleDot];
                     for(var i = 0; i < this.spawnLocations.length; i++){
                         var chosenPrefab = prefabs[Math.floor(Math.random() * ((prefabs.length - 1) - 0 + 1) + 0)];
                         this.addObject(2, chosenPrefab, this.spawnLocations[i], [0,0,0], this.squareScale);
@@ -746,6 +752,72 @@
                         }
 
                         //Since a new shape has been placed, see if a row or column formed
+                        var rows = [];
+                        var columns = [];
+                        //Use the grid square's x and y coordinates to find where it is in the grid array
+                        for(var i in gridSquares){
+                            //Get x and y coordinates
+                            var x = gridSquares[i].loc[0];
+                            var y = gridSquares[i].loc[1];
+
+                            //Use them to find where they are in the grid array(x is used to find column, y is used to find row)
+                            //Multiply and divide in the thousands to avoid floating point errors
+                            var column = (x * 1000) / 110;
+                            var row = (425 - (y * 1000)) / 110;
+                            var index = (column * 8) + row; //Index of grid square in grid array
+                            console.log(row, column);
+
+                            //Go through the row in the grid and see if a row formed by seeing if all squares there aren't empty
+                            if(rows[row] == undefined){ //Only if we know there isn't already a row there
+                                var rowFormed = true;
+                                for(var j = 0; j < 8; j++){
+                                    var isEmpty = this.grid["Object"+(row + (j * 8))].empty;
+                                    if(!isEmpty){
+                                        continue;
+                                    }
+                                    //If one of the grid squares was empty, stop checking this row
+                                    rowFormed = false;
+                                    break;
+                                }
+                                if(rowFormed){
+                                    rows.push(row);
+                                }
+                            }
+
+                            //Go through the column in the grid and see if a column formed by seeing if all the squares there aren't empty
+                            if(columns[column] == undefined){ //Only if we know there isn't already a column there
+                                var columnStart = index - (index % 8);
+                                var columnFormed = true;
+                                for(var j = 0; j < 8; j++){
+                                    var isEmpty = this.grid["Object"+(columnStart + j)].empty;
+                                    if(!isEmpty){
+                                        continue;
+                                    }
+                                    //If one of the grid squares was empty, stop checking this column
+                                    columnFormed = false;
+                                    break;
+                                }
+                                if(columnFormed){
+                                    columns.push(column);
+                                }
+                            }
+                        }
+                        console.log(rows);
+                        console.log(columns);
+
+                        //The rows and columns that are filled is known. Add 8 to the score and empty those rows and columns by restoring the grid squares to their original state
+                        for(var i in rows){
+                            this.updateScore(8);
+                            for(var j = 0; j < 8; j++){
+                                this.grid["Object"+(columns[i] + (j * 8))].reset();
+                            }
+                        }
+                        for(var i in columns){
+                            this.updateScore(8);
+                            for(var j = 0; j < 8; j++){
+                                this.grid["Object"+((rows[i] * 8) + j)].reset();
+                            }
+                        }
                         
 
                         //Delete the currently selected shape
