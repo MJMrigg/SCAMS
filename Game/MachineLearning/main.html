@@ -366,7 +366,7 @@
 
                 //Change the grid square to its triggered color
                 changeTriggeredcolor(){
-                    //this.changeColor(this.triggeredColor);
+                    this.changeColor(this.triggeredColor);
                 }
             }
 
@@ -383,7 +383,7 @@
 
                 //Reset the current grid square because the shapeSquare is too far away from it
                 resetGridSquare(){
-                    if(this.curGridSquare == null){
+                    if(this.curGridSquare == null || !this.curGridSquare.empty){
                         return;
                     }
                     //Reset the current grid square back to its original color and disregard it now
@@ -409,13 +409,20 @@
                         if(this.distances[0] < xDistance && this.distances[1] < yDistance){
                             return;
                         }
-                        this.resetGridSquare(); //Reset the current grid square to its normal color
+                        if(this.curGridSquare.empty){
+                            this.resetGridSquare(); //Reset the current grid square to its normal color
+                        }
                     }
 
                     //Because the distances of the object are smaller than the current grid square, make that square the current grid square
                     this.curGridSquare = object; //Make the object the new grid square
-                    this.curGridSquare.changeTriggeredcolor();
                     this.curGridSquare.curShapeSquare = this;
+                    this.distances = [xDistance, yDistance];
+
+                    //Change the color if the square is empty
+                    /*if(object.empty){
+                        this.curGridSquare.changeTriggeredcolor();
+                    }*/
                 }
             }
 
@@ -426,6 +433,7 @@
 
                     this.squareLocations = []; //Collection of square locations relative to the shape's perceived (0,0,0)
                     this.squares = []; //Collection of squares
+                    this.shapeName = ""; //Name of the shape(literally just the object name)
                 }
 
                 //Add the collection of squares to the screen in the proper locations relative to this shape
@@ -449,10 +457,29 @@
                             squareLoc[j] = this.loc[j] + this.squareLocations[i][j];
                         }
                     }
+
+                    //If all of the squares' current grid squares are empty, trigger them
+                    var valid = true;
+                    for(var i = 0; i < this.squares.length; i++){
+                        //Keep assuming all sqaures are valid if this grid square is empty
+                        if(this.squares[i].curGridSquare != null && this.squares[i].curGridSquare.empty){
+                            continue;
+                        }
+
+                        valid = false;
+                        break;
+                    }
+
+                    //If all squares were empty, change them to their triggered color
+                    if(valid){
+                        for(var i = 0; i < this.squares.length; i++){
+                            this.squares[i].curGridSquare.changeTriggeredcolor();
+                        }
+                    }
                 }
 
-                //Check if there is a valid spot for the shape on the grid(returns true/false)
-                checkValid(){
+                //Calculate if the this shape has a valid spot in the grid
+                calculateValid(){
                     return true;
                 }
             }
@@ -463,10 +490,26 @@
                     super();
 
                     this.collissionRadius = [0.1, 0.1, 0.1];
+                    this.shapeName = "singleDot";
 
                     //Add the singular square
                     this.squareLocations.push([0,0,0]);
                     this.createShape();
+                }
+
+                calculateValid(){
+                    //Go through the grid and find an empty grid square
+                    for(var i in mymain.grid){
+                        if(!mymain.grid[i].empty){
+                            continue;
+                        }
+
+                        //If a square is empty, that is all the singledot needs. Mark it as true in the valid shapes array and return true
+                        mymain.validShapes[this.shapeName] = true;
+                        return true;
+                    }
+                    //There was no valid place for this in the grid
+                    return false;
                 }
             }
 
@@ -476,12 +519,31 @@
                     super();
 
                     this.collissionRadius = [0.1, 0.16, 0.1];
+                    this.shapeName = "threeStack";
 
-                    //Add the singular square
+                    //Add the three squares
                     this.squareLocations.push(
                         [0,0.11,0],
                         [0,0,0],
                         [0,-0.11,0]
+                    );
+                    this.createShape();
+                }
+            }
+
+            //Row of three squares
+            class threeRow extends shape{
+                constructor(){
+                    super();
+
+                    this.collissionRadius = [0.16, 0.1, 0.1];
+                    this.shapeName = "threeRow";
+
+                    //Add the three squares
+                    this.squareLocations.push(
+                        [0.11,0,0],
+                        [0,0,0],
+                        [-0.11,0,0]
                     );
                     this.createShape();
                 }
@@ -501,6 +563,7 @@
                     this.spawnLocations = [[-0.5,0.0375,-0.1], [-0.5,0.0375+0.45,-0.1], [-0.5,0.0375-0.45,-0.1]]; //Shape spawn locations
                     this.shapeCount = 0; //Number of shapes on the screen
                     this.score = 0; //Game score
+                    this.validShapes = []; //Names of shapes that are valid
 
                     //Add the grid
                     this.squareScale = [1,1,1];
@@ -576,12 +639,18 @@
                 //Spawn the shapes
                 spawnShapes(){
                     //Generate three shapes
-                    var prefabs = [singleDot, threeStack];
+                    var prefabs = [singleDot, threeStack, threeRow];
                     for(var i = 0; i < this.spawnLocations.length; i++){
                         var chosenPrefab = prefabs[Math.floor(Math.random() * ((prefabs.length - 1) - 0 + 1) + 0)];
-                        this.addObject(2, chosenPrefab, this.spawnLocations[i], [0,0,0], this.squareScale);
+                        var newShape = this.addObject(2, chosenPrefab, this.spawnLocations[i], [0,0,0], this.squareScale);
                     }
                     this.shapeCount = 3;
+
+                    //Reset the array of valid shapes
+                    this.validShapes = [];
+
+                    //Check if the three spawned shapes have valid places on the grid
+                    this.checkValidShapes();
                 }
 
                 //Set up the stage
@@ -750,6 +819,45 @@
                     }
                 }
 
+                //Check if all shapes in the shapes array have valid places in the grid
+                checkValidShapes(){
+                    var valid = false;
+                    for(var i in this.shapes){
+                        //See if it is already known that the shape is valid
+                        var alreadyValid = this.validShapes[this.shapes[i].shapeName];
+                        //If it is known and the shape is valid
+                        if(alreadyValid == true){
+                            //One of the shapes is valid. The player can keep playing the game
+                            valid = true;
+                            break;
+                        }else if(alreadyValid == false){
+                            //This shape is invalid. Don't bother calculating it again
+                            valid = false;
+                            continue;
+                        }
+
+                        //It is unknown if this shape has a valid place on the grid. Calculate it.
+                        alreadyValid = this.shapes[i].calculateValid();
+
+                        //If it does have a valid place, break. The player can keep playing the game
+                        if(alreadyValid){
+                            valid = true;
+                            break;
+                        }
+                    }
+
+                    //If all generated shapes were invalid, end the game
+                    if(!valid){
+                        alert("No valid shapes. Final score: "+this.score);
+
+                        //Update the score in session storage
+                        var currentScore = JSON.parse(sessionStorage.getItem("score"));
+                        sessionStorage.setItem("currentScore", JSON.stringify(currentScore + this.score));
+
+                        saveAndQuit();
+                    }
+                }
+
                 //Handle when the mouse clicks on the screen
                 click(event){
                     var coordinates = this.convert(event); //Convert to canvas coordinates
@@ -764,16 +872,17 @@
                         var valid = true;
                         var gridSquares = []; //Keep track of how many unique grid squares there are
                         for(var i in squares){
-                            if(squares[i].curGridSquare != null){
+                            if(squares[i].curGridSquare != null && squares[i].curGridSquare.empty){
                                 //If the id of this grid square is already in the list of grid squares, it is not a unique grid square
                                 if(gridSquares[squares[i].curGridSquare.id]){
                                     valid = false;
                                     break;
                                 }
+
                                 gridSquares[squares[i].curGridSquare.id] = squares[i].curGridSquare;
                                 continue;
                             }
-                            //If the square has no current grid square, it will be invalid
+                            //If the square has no current grid square or the current grid square isn't empty, it will be invalid
                             valid = false;
                             break;
                         }
@@ -803,7 +912,6 @@
                             var column = (x * 1000) / 110;
                             var row = (425 - (y * 1000)) / 110;
                             var index = (column * 8) + row; //Index of grid square in grid array
-                            console.log(row, column);
 
                             //Go through the row in the grid and see if a row formed by seeing if all squares there aren't empty
                             if(rows[row] == undefined){ //Only if we know there isn't already a row there
@@ -840,8 +948,6 @@
                                 }
                             }
                         }
-                        console.log(rows);
-                        console.log(columns);
 
                         //The rows and columns that are filled is known. Add 8 to the score and empty those rows and columns by restoring the grid squares to their original state
                         for(var i in rows){
@@ -900,11 +1006,6 @@
                     for(var i in squares){
                         var collided = false; //Keep track of if this square collided with and grid squares this frame
                         for(var j in this.grid){
-                            //Don't bother with grid squares that already have a square in them
-                            if(!this.grid[j].empty){
-                                continue;
-                            }
-
                             //Check collision
                             if(!this.checkCollision(squares[i], this.grid[j])){
                                 continue;
@@ -1117,10 +1218,6 @@
                     canvas.addEventListener("touchstart", main.leftClick); //For mobile devices
                     canvas.addEventListener("mousemove", main.mouseMove);
                     requestAnimationFrame(main.mainLoop);
-
-                    function restart(){
-                        
-                    }
 
                     //Save the score and return to the menu
                     function saveAndQuit(){
