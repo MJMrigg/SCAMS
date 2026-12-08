@@ -1326,7 +1326,7 @@
                 transform:translate(-50%, -50%);
                 top: 17%;
                 left: 35%;
-                line-height: 0.5;
+                line-height: 0;
             }
             div.flexForBadPackets{
                 display: flex;
@@ -1353,8 +1353,8 @@
                 transform:translate(-50%, -50%);
                 border: 3px solid black;
                 background-color: white;
-                height: 70%;
-                width: 20%;
+                height: 66%;
+                width: 15%;
             }
             div.buttonsDiv{
                 display: flex; 
@@ -1367,7 +1367,7 @@
             }
             button.forMl{
                 width: max-content;
-                min-width: 30%;
+                min-width: 50%;
                 padding: 1%;
                 background-color: lime;
                 border: 2px solid black;
@@ -1378,14 +1378,22 @@
                 font-weight: normal;
             }
             p.feedback{
-                margin: 0px; 
-                margin-top: 5px; 
-                text-wrap: wrap;
                 margin: 2px;
+                text-wrap: wrap;
                 font-family: 'Tahoma';
                 color: black;
                 font-size: 1rem;
                 font-weight: normal;
+                line-height: 1;
+            }
+            p.question{
+                margin: 2px; 
+                text-wrap: wrap;
+                font-family: 'Tahoma';
+                color: black;
+                font-size: 1.4rem;
+                font-weight: normal;
+                line-height: 1;
             }
         </style>
     </head>
@@ -1393,7 +1401,7 @@
         <div class="menuForBadPackets">
             <p id="score" class="machineLearningQuestions">Score: 0</p>
             <div id="questions" class="mlQuestions" style="display: none;">
-                <p id="questionText">Question</p>
+                <p id="questionText" class="question">Question</p>
                 <div id="buttonAnswer" class="buttonsDiv">
                     <button id="option1" class="forMl" onclick="mymain.submit(0)">Answer</button>
                     <button id="option2" class="forMl" onclick="mymain.submit(1)">Answer</button>
