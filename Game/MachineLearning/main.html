@@ -647,21 +647,23 @@
                             {
                                 question: "The answer is A",
                                 answers: [
-                                    {answer: "A", correct: true},
-                                    {answer: "B", correct: false},
-                                    {answer: "C", correct: false},
-                                    {answer: "D", correct: false},
+                                    "A",
+                                    "B",
+                                    "C",
+                                    "D",
                                 ],
+                                answer: 0,
                                 feedback: "The correct answer was A"
                             },
                             {
                                 question: "The answer is B",
                                 answers: [
-                                    {answer: "A", correct: false},
-                                    {answer: "B", correct: true},
-                                    {answer: "C", correct: false},
-                                    {answer: "D", correct: false},
+                                    "A",
+                                    "B",
+                                    "C",
+                                    "D",
                                 ],
+                                answer: 1,
                                 feedback: "The correct answer was B"
                             }
                         ]
@@ -671,13 +673,6 @@
                     for(var i in result.questions){
                         //Keep track of how many times it was answered
                         result.questions[i].answered = 0;
-
-                        //I know this is repeated information, but having the answer is good too
-                        for(var j in result.questions[i].answers){
-                            if(result.questions[i].answers[j].correct){
-                                result.questions[i].answer = result.questions[i].answers[j].answer;
-                            }
-                        }
                     }
 
                     //Set the questions
@@ -722,7 +717,7 @@
                         (document.getElementById("buttonAnswer")).style.display = "flex";
                         for(var i = 0; i < 4; i++){
                             var id = "option"+(i+1);
-                            document.getElementById(id).innerText = chosenQuestion.answers[i].answer;
+                            document.getElementById(id).innerText = chosenQuestion.answers[i];
                             document.getElementById(id).disabled = false;
                         }
 
@@ -748,7 +743,7 @@
                     //See if the answer was correct and disable answer inputs
                     this.isCorrect = true;
                     if(currentQuestion.answered < 3){
-                        this.isCorrect = (currentQuestion.answers[answer].correct);
+                        this.isCorrect = (answer == currentQuestion.answer);
 
                         //Disable the buttons
                         for(var i = 0; i < 4; i++){
@@ -756,7 +751,7 @@
                         }
                     }else{
                         var submittedAnswer = (document.getElementById("textBox").value).toLowerCase();
-                        var correctAnswer = (currentQuestion.answer).toLowerCase();
+                        var correctAnswer = (currentQuestion.answers[currentQuestion.answer]).toLowerCase();
                         this.isCorrect = (submittedAnswer == correctAnswer);
 
                         //Disable the inputs
@@ -947,6 +942,8 @@
                         //Since a new shape has been placed, see if a row or column formed
                         var rows = [];
                         var columns = [];
+                        var rowIndex = "Row";
+                        var columnIndex = "Column";
                         //Use the grid square's x and y coordinates to find where it is in the grid array
                         for(var i in gridSquares){
                             //Get x and y coordinates
@@ -958,9 +955,10 @@
                             var column = (x * 1000) / 110;
                             var row = (425 - (y * 1000)) / 110;
                             var index = (column * 8) + row; //Index of grid square in grid array
+                            console.log(column, index);
 
                             //Go through the row in the grid and see if a row formed by seeing if all squares there aren't empty
-                            if(rows[row] == undefined){ //Only if we know there isn't already a row there
+                            if(rows[rowIndex+row] == undefined){ //Only if we know there isn't already a row there
                                 var rowFormed = true;
                                 for(var j = 0; j < 8; j++){
                                     var isEmpty = this.grid["Object"+(row + (j * 8))].empty;
@@ -972,13 +970,15 @@
                                     break;
                                 }
                                 if(rowFormed){
-                                    rows.push(row);
+                                    rows[rowIndex+row] = row;
                                 }
                             }
 
                             //Go through the column in the grid and see if a column formed by seeing if all the squares there aren't empty
-                            if(columns[column] == undefined){ //Only if we know there isn't already a column there
+                            console.log(columns[column]);
+                            if(columns[columnIndex+column] == undefined){ //Only if we know there isn't already a column there
                                 var columnStart = index - (index % 8);
+                                console.log(columnStart);
                                 var columnFormed = true;
                                 for(var j = 0; j < 8; j++){
                                     var isEmpty = this.grid["Object"+(columnStart + j)].empty;
@@ -990,10 +990,11 @@
                                     break;
                                 }
                                 if(columnFormed){
-                                    columns.push(column);
+                                    columns[columnIndex+column] = column;
                                 }
                             }
                         }
+                        console.log(columns);
 
                         //The rows and columns that are filled is known. Add 8 to the score and empty those rows and columns by restoring the grid squares to their original state
                         for(var i in rows){
