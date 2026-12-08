@@ -505,7 +505,6 @@
                         }
 
                         //If a square is empty, that is all the singledot needs. Mark it as true in the valid shapes array and return true
-                        mymain.validShapes[this.shapeName] = true;
                         return true;
                     }
                     //There was no valid place for this in the grid
@@ -529,6 +528,30 @@
                     );
                     this.createShape();
                 }
+
+                calculateValid(){
+                    //Go through the middle rows of the grid and find an empty square
+                    for(var i = 1; i < (mymain.rows * mymain.columns); i++){
+                        //Ignore squares in the top and bottom row
+                        if(i % 8 == 0 || (i + 1) % 8 == 0){
+                            continue;
+                        }
+                        //Ignore squares not empty
+                        if(!mymain.grid["Object"+i].empty){
+                            continue;
+                        }
+
+                        //See if the squares above and below it are empty
+                        var topSquare = i - 1;
+                        var bottomSquare = i + 1;
+                        if(mymain.grid["Object"+topSquare].empty && mymain.grid["Object"+bottomSquare].empty){
+                            //If they are
+                            return true;
+                        }
+                    }
+                    //If there were no valid places in the grid for the three stack
+                    return false;
+                }
             }
 
             //Row of three squares
@@ -546,6 +569,27 @@
                         [-0.11,0,0]
                     );
                     this.createShape();
+                }
+
+                calculateValid(){
+                    //Go through the middle columns of the grid and find empty squares
+                    for(var i = 8; i < ((mymain.rows * mymain.columns) - 8); i++){
+                        //Ignore squares that are not empty
+                        if(!mymain.grid["Object"+i].empty){
+                            continue;
+                        }
+
+                        //See if the squares to the left and right of this empty square are empty
+                        var leftSquare = i - 8;
+                        var rightSquare = i + 8;
+                        //If there is no left or right sqaure, continue
+                        if(mymain.grid["Object"+leftSquare].empty && mymain.grid["Object"+rightSquare].empty){
+                            //All three were empty
+                            return true;
+                        }
+                    }
+                    //There were no valid places for the three row in the grid
+                    return false;
                 }
             }
 
@@ -567,9 +611,11 @@
 
                     //Add the grid
                     this.squareScale = [1,1,1];
-                    for(var i = 0; i < 8; i++){
+                    this.rows = 8;
+                    this.columns = 8;
+                    for(var i = 0; i < this.rows; i++){
                         var x = (i * 0.11);
-                        for(var j = 0; j < 8; j++){
+                        for(var j = 0; j < this.columns; j++){
                             var y = 0.425 - (0.11 * j);
                             this.addObject(1, gridSquare, [x,y,0.1], [0,0,0], this.squareScale);
                         }
@@ -584,6 +630,8 @@
                 async init(){
                     await this.getAllQuestions(); //Get entire bank of questions from server
                     this.spawnShapes(); //Spawn the first shapes
+                    //Check if the three spawned shapes have valid places on the grid
+                    this.checkValidShapes();
                 }
 
                 async getAllQuestions(){
@@ -648,9 +696,6 @@
 
                     //Reset the array of valid shapes
                     this.validShapes = [];
-
-                    //Check if the three spawned shapes have valid places on the grid
-                    this.checkValidShapes();
                 }
 
                 //Set up the stage
@@ -687,6 +732,7 @@
                         //Reveal and enable the text div
                         (document.getElementById("textAnswer")).style.display = "flex";
                         (document.getElementById("textBox")).disabled = false;
+                        (document.getElementById("textBox")).value = "";
                         (document.getElementById("submitText")).disabled = false;
 
                         //Hide the question buttons
@@ -751,6 +797,8 @@
                     //If the player was correct, hide the questions. If not, make them answer a new question
                     if(this.isCorrect){
                         (document.getElementById("questions")).style.display = "none";
+                        //Check if the three spawned shapes have valid places on the grid
+                        this.checkValidShapes();
                     }else{
                         this.setUpStage();
                     }
@@ -820,42 +868,40 @@
                 }
 
                 //Check if all shapes in the shapes array have valid places in the grid
-                checkValidShapes(){
-                    var valid = false;
+                async checkValidShapes(){
                     for(var i in this.shapes){
                         //See if it is already known that the shape is valid
                         var alreadyValid = this.validShapes[this.shapes[i].shapeName];
                         //If it is known and the shape is valid
                         if(alreadyValid == true){
-                            //One of the shapes is valid. The player can keep playing the game
-                            valid = true;
-                            break;
+                            //This shape is valid. The player can keep playing the game
+                            return;
                         }else if(alreadyValid == false){
                             //This shape is invalid. Don't bother calculating it again
-                            valid = false;
                             continue;
                         }
 
-                        //It is unknown if this shape has a valid place on the grid. Calculate it.
+                        //It is unknown if this shape has a valid place on the grid. Calculate and store the result.
                         alreadyValid = this.shapes[i].calculateValid();
+                        this.validShapes[this.shapes[i].shapeName] = alreadyValid;
 
-                        //If it does have a valid place, break. The player can keep playing the game
+                        //If it does have a valid place, return. The player can keep playing the game
                         if(alreadyValid){
-                            valid = true;
-                            break;
+                            return;
                         }
                     }
 
                     //If all generated shapes were invalid, end the game
-                    if(!valid){
-                        alert("No valid shapes. Final score: "+this.score);
+                    //Give the player a chance to see the shapes
+                    await new Promise(resolve => setTimeout(resolve, 2000));
 
-                        //Update the score in session storage
-                        var currentScore = JSON.parse(sessionStorage.getItem("score"));
-                        sessionStorage.setItem("currentScore", JSON.stringify(currentScore + this.score));
+                    alert("No valid moves. Final score: "+this.score);
 
-                        saveAndQuit();
-                    }
+                    //Update the score in session storage
+                    var currentScore = JSON.parse(sessionStorage.getItem("score"));
+                    sessionStorage.setItem("currentScore", JSON.stringify(currentScore + this.score));
+
+                    saveAndQuit();
                 }
 
                 //Handle when the mouse clicks on the screen
@@ -1111,6 +1157,7 @@
             }
             div.menuForBadPackets{
                 height: 96vh;
+                min-height: max-content;
                 width: 90%;
             }
             div.forBadPackets{
@@ -1122,7 +1169,7 @@
                 color: white;
                 position: fixed;
                 transform:translate(-50%, -50%);
-                top: 15%;
+                top: 17%;
                 left: 35%;
             }
             div.flexForBadPackets{
@@ -1208,7 +1255,8 @@
             </div>
             <div class="flexForBadPackets" style="flex-direction: column;">
                 <h1 style="margin: 0px;">Machine Learning</h1>
-                <canvas id="canvas" class="forBadPackets" width="550" height="550"></canvas>
+                <p style="margin: 0px;">Make a row or column in the grid to earn points!</p>
+                <canvas id="canvas" class="forBadPackets" width="550" height="550" style="margin: 0px;"></canvas>
                 <script>
                     const canvas = document.getElementById("canvas");
                     const gl = canvas.getContext("webgl");
@@ -1226,7 +1274,7 @@
                         window.location.href = "../menu.html";
                     }
                 </script>
-                <div style="display: flex; align-items: left; flex-direction: column; margin-top: 2px;">
+                <div style="display: flex; align-items: left; flex-direction: column;">
                     <button class="badPackets" onclick="saveAndQuit()">Save and Quit</button>
                 </div>
             </div>
