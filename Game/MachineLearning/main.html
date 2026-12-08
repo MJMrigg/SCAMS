@@ -613,10 +613,13 @@
                     this.squareScale = [1,1,1];
                     this.rows = 8;
                     this.columns = 8;
+                    this.xOffset = 0.11;
+                    this.yOffset = 0.425;
+                    this.gridDistance = 0.11;
                     for(var i = 0; i < this.rows; i++){
-                        var x = (i * 0.11);
+                        var x = (i * this.gridDistance) + this.xOffset;
                         for(var j = 0; j < this.columns; j++){
-                            var y = 0.425 - (0.11 * j);
+                            var y = this.yOffset - (this.gridDistance * j);
                             this.addObject(1, gridSquare, [x,y,0.1], [0,0,0], this.squareScale);
                         }
                     }
@@ -645,26 +648,180 @@
                     var result = {
                         questions: [
                             {
-                                question: "The answer is A",
+                                question: "The process in which a machine learning model uses data to predict a value:",
                                 answers: [
-                                    "A",
-                                    "B",
-                                    "C",
-                                    "D",
+                                    "Regression",
+                                    "Classification",
+                                    "Prediction",
+                                    "Organization",
                                 ],
                                 answer: 0,
-                                feedback: "The correct answer was A"
+                                feedback: "When a model uses data to predict a value, that is regression."
                             },
                             {
-                                question: "The answer is B",
+                                question: "The process in which a machine learning model uses data to sort objects into different categories based on their attributes:",
                                 answers: [
-                                    "A",
-                                    "B",
-                                    "C",
-                                    "D",
+                                    "Regression",
+                                    "Classification",
+                                    "Clustering",
+                                    "Organization",
                                 ],
                                 answer: 1,
-                                feedback: "The correct answer was B"
+                                feedback: "When am model uses data to sort objects into different categories, that is classification."
+                            },
+                            {
+                                question: "The type of learning when a model is fed data and the programmer knows what categories the data belongs to:",
+                                answers: [
+                                    "Structured Learning",
+                                    "Unstructured Learning",
+                                    "Supervised Learning",
+                                    "Unsupervised Learning"
+                                ],
+                                answer: 2,
+                                feedback: "When the programmer knows what categories the data belongs to, that is supervised learning, because they have the information to supervise the model."
+                            },
+                            {
+                                question: "The type of learning when a model is fed data and the programmer does NOT know what categories the data belongs to:",
+                                answers: [
+                                    "Structured Learning",
+                                    "Unstructured Learning",
+                                    "Supervised Learning",
+                                    "Unsupervised Learning"
+                                ],
+                                answer: 3,
+                                feedback: "When the programmer does not know what categories the data belongs to, that is unsupervised learning, because they can not efficiently supervise the model."
+                            },
+                            {
+                                question: "The type of data used to train a machine learning model so that it learns the pattern(s):",
+                                answers: [
+                                    "Learning Data",
+                                    "Testing Data",
+                                    "Training Data",
+                                    "Teaching Data"
+                                ],
+                                answer: 2,
+                                feedback: "Training data is used to train models so that they can learn the patterns within the data."
+                            },
+                            {
+                                question: "The type of data used to test a machine learning model to see how well it learned the patterns within the data:",
+                                answers: [
+                                    "Testing Data",
+                                    "Exam Data",
+                                    "Training Data",
+                                    "Assessment Data"
+                                ],
+                                answer: 0,
+                                feedback: "Testing data is used to test models to see how well it learned the pattern within its training data."
+                            },
+                            {
+                                question: "When a machine learning model learns its training data so well that the model only works for its training data and can not be used anywhere else:",
+                                answers: [
+                                    "Under fitting",
+                                    "Retro fitting",
+                                    "Perfect fitting",
+                                    "Over fitting"
+                                ],
+                                answer: 3,
+                                feedback: "Over fitting is when a model learns its training data, not the pattern within the data. The model fits the training data, but not the pattern overall."
+                            },
+                            {
+                                question: "When a machine learning model did not learn the complexities of its training data very well, making it a terrible predictive model:",
+                                answers: [
+                                    "Over fitting",
+                                    "Under fitting",
+                                    "Not fitting",
+                                    "Retro fitting"
+                                ],
+                                answer: 1,
+                                feedback: "When a machine learning model did not learn the patterns within its training data very well, that is underfitting. The model does not fit the pattern at all."
+                            },
+                            {
+                                question: "A model that makes a prediction by using a weighted sum of input features plus a bias term:",
+                                answers: [
+                                    "Linear Regression",
+                                    "Polynomial Regression",
+                                    "Ridge Regression",
+                                    "Lasso Regression"
+                                ],
+                                answer: 0,
+                                feedback: "A linear regression model uses a weights sum(mx) of input features plus a bias term(b) to predict outputs(y=mx+b)."
+                            },
+                            {
+                                question: "A machine learning model that classifies objects into two classes by graphing them and drawing boundaries between two main groups:",
+                                answers: [
+                                    "Decision Tree",
+                                    "Random Forest",
+                                    "Support Vector Machine",
+                                    "Neural Network"
+                                ],
+                                answer: 2,
+                                feedback: "Support Vector Machines work by doing this. They also only can divide objects into two class, no more."
+                            },
+                            {
+                                question: "A machine learning model that works by following rules through trees to classify and predict ouputs:",
+                                answers: [
+                                    "Decision Tree",
+                                    "Random Forest",
+                                    "Support Vector Machine",
+                                    "Neural Network"
+                                ],
+                                answer: 0,
+                                feedback: "Decision Trees are models that use tree graph structures to follow rules."
+                            },
+                            {
+                                question: "A group of models being used to make predictions. Can all be the same model or multiple different ones:",
+                                answers: [
+                                    "Mob",
+                                    "Collective",
+                                    "Network",
+                                    "Ensemble"
+                                ],
+                                answer: 3,
+                                feedback: "An ensemble is a group of models being used to make predictions."
+                            },
+                            {
+                                question: "A name for an ensemble of Decision Trees:",
+                                answers: [
+                                    "Decision Tree",
+                                    "Random Forest",
+                                    "Support Vector Machine",
+                                    "Neural Network"
+                                ],
+                                answer: 1,
+                                feedback: "Random Forest is an ensemble of decision trees. A tip to remember this, trees are in forests."
+                            },
+                            {
+                                question: "Grouping similar objects into groups based on where their attributes put them on a graph:",
+                                answers: [
+                                    "Clustering",
+                                    "Classifying",
+                                    "Categorizing",
+                                    "Organizing"
+                                ],
+                                answer: 0,
+                                feedback: "Clustering is the process of grouping similar objects into groups."
+                            },
+                            {
+                                question: "An algorithm for clustering that chooses a random data point, assigns it to a cluster, and adds all points within a certain distance to that same cluster:",
+                                answers: [
+                                    "DBSCAN",
+                                    "K-Means",
+                                    "Gaussian Mixture",
+                                    "K-Means++"
+                                ],
+                                answer: 1,
+                                feedback: "K-Means is the algorithm that does this. K-Means++ is also like this, but with more steps for choosing the datapoint."
+                            },
+                            {
+                                question: "A Machine Learning Model that is like a human brain in terms of function and structure:",
+                                answers: [
+                                    "Decision Tree",
+                                    "Random Forest",
+                                    "Support Vector Machine",
+                                    "Neural Network"
+                                ],
+                                answer: 3,
+                                feedback: "Neural Networks are modeled after the human brain. You can remember this by knowing that they too have neurons, like our bains."
                             }
                         ]
                     }
@@ -952,10 +1109,9 @@
 
                             //Use them to find where they are in the grid array(x is used to find column, y is used to find row)
                             //Multiply and divide in the thousands to avoid floating point errors
-                            var column = (x * 1000) / 110;
-                            var row = (425 - (y * 1000)) / 110;
+                            var column = ((x * 1000) - (this.xOffset * 1000)) / (1000 * this.gridDistance);
+                            var row = ((this.yOffset * 1000) - (y * 1000)) / (this.gridDistance * 1000);
                             var index = (column * 8) + row; //Index of grid square in grid array
-                            console.log(column, index);
 
                             //Go through the row in the grid and see if a row formed by seeing if all squares there aren't empty
                             if(rows[rowIndex+row] == undefined){ //Only if we know there isn't already a row there
@@ -970,15 +1126,14 @@
                                     break;
                                 }
                                 if(rowFormed){
+                                    //Store the row in the row index using custom indices to avoid holes in the array
                                     rows[rowIndex+row] = row;
                                 }
                             }
 
                             //Go through the column in the grid and see if a column formed by seeing if all the squares there aren't empty
-                            console.log(columns[column]);
                             if(columns[columnIndex+column] == undefined){ //Only if we know there isn't already a column there
                                 var columnStart = index - (index % 8);
-                                console.log(columnStart);
                                 var columnFormed = true;
                                 for(var j = 0; j < 8; j++){
                                     var isEmpty = this.grid["Object"+(columnStart + j)].empty;
@@ -994,7 +1149,6 @@
                                 }
                             }
                         }
-                        console.log(columns);
 
                         //The rows and columns that are filled is known. Add 8 to the score and empty those rows and columns by restoring the grid squares to their original state
                         for(var i in rows){
@@ -1172,6 +1326,7 @@
                 transform:translate(-50%, -50%);
                 top: 17%;
                 left: 35%;
+                line-height: 0.5;
             }
             div.flexForBadPackets{
                 display: flex;
@@ -1193,13 +1348,13 @@
                 justify-content: flex-start;
                 align-items: center;
                 position: fixed;
-                top: 50%;
-                left: 41%;
+                top: 54.5%;
+                left: 40.7%;
                 transform:translate(-50%, -50%);
                 border: 3px solid black;
                 background-color: white;
-                height: 60%;
-                width: 15%;
+                height: 70%;
+                width: 20%;
             }
             div.buttonsDiv{
                 display: flex; 
