@@ -520,7 +520,7 @@ app.get("/getAllPermissions", async(request, response) => {
     var startTime = Date.now(); //Get start and end time to calculate RTT
     var result = await collection.find({}).sort({question:1}).toArray();
     var endTime = Date.now();
-    var rtt = startTime - endTime;
+    var rtt = endTime - startTime;
 
     //Place result into a json document along with server-database rtt
     var document = {
@@ -530,6 +530,39 @@ app.get("/getAllPermissions", async(request, response) => {
     
     //Return the document
     response.status(200).send(document);
+  }catch(err){
+    console.error(`[Error]: ${err}`);
+    response.status(500).send({Error: "Error, something went wrong."});
+  }
+});
+
+app.get("/getAllMachineLearning", async(request, response) => {
+  //Connect to MongoDB
+  const client = new MongoClient(uri);
+  await client.connect();
+  //Try to run queries on mongo
+  try{
+    //Connect to the proper database and collection
+    var dataBase = "SSE_MobileSecurityGame";
+    var dbCollection = "MachineLearningBank";
+    const db = client.db(dataBase);
+    const collection = db.collection(dbCollection);
+
+    //Get all of the questions from the permissions bank
+    var startTime = Date.now(); //Get start and end time to calculate RTT
+    var result = await collection.find({}).sort({id:1}).toArray();
+    var endTime = Date.now();
+    var rtt = endTime - startTime;
+
+    //Place result into a json document along with server-database rtt
+    var document = {
+      questions: result,
+      rtt: rtt
+    }
+    
+    //Return the document
+    response.status(200).send(document);
+
   }catch(err){
     console.error(`[Error]: ${err}`);
     response.status(500).send({Error: "Error, something went wrong."});
