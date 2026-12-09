@@ -434,6 +434,7 @@
                     this.squareLocations = []; //Collection of square locations relative to the shape's perceived (0,0,0)
                     this.squares = []; //Collection of squares
                     this.shapeName = ""; //Name of the shape(literally just the object name)
+                    this.startLocation = [0,0,0]; //Where this shape starts
                 }
 
                 //Add the collection of squares to the screen in the proper locations relative to this shape
@@ -481,6 +482,18 @@
                 //Calculate if the this shape has a valid spot in the grid
                 calculateValid(){
                     return true;
+                }
+
+                //Reset the shape back to its start state
+                reset(){
+                    this.loc = this.startLocation;
+                    //Reset the squares' current grid squares
+                    for(var i = 0; i < this.squares.length; i++){
+                        if(this.squares[i].curGridSquare == null){
+                            continue;
+                        }
+                        this.squares[i].resetGridSquare();
+                    }
                 }
             }
 
@@ -626,6 +639,9 @@
 
                     //Add the grey square to the background
                     this.addObject(0, greySquare, [-0.5115, 0.0375, 0.1], [0, 0, 0], [7.7, 14, 1]);
+
+                    //Allow enter key to be pressed for text input
+                    (document.getElementById("textAnswer")).addEventListener("keypress", main.keyPress);
 
                     //Get the all the questions and setup the first stage
                     this.init();
@@ -843,6 +859,7 @@
                     for(var i = 0; i < this.spawnLocations.length; i++){
                         var chosenPrefab = prefabs[Math.floor(Math.random() * ((prefabs.length - 1) - 0 + 1) + 0)];
                         var newShape = this.addObject(2, chosenPrefab, this.spawnLocations[i], [0,0,0], this.squareScale);
+                        newShape.startLocation = this.spawnLocations[i];
                     }
                     this.shapeCount = 3;
 
@@ -853,10 +870,7 @@
                 //Set up the stage
                 setUpStage(){
                     //Set up question
-                    this.question += 1;
-                    if(this.question >= this.allQuestions.length){
-                        this.question = 0;
-                    }
+                    this.question = Math.floor(Math.random() * ((this.allQuestions.length - 1) - 0 + 1) + 0);
                     var chosenQuestion = this.allQuestions[this.question];
 
                     //Place it on the screen
@@ -1056,6 +1070,17 @@
                     saveAndQuit();
                 }
 
+                //Unselect the current shape
+                unselectShape(){
+                    if(this.selectedShape == null){
+                        return;
+                    }
+
+                    //Return the currently selected shape to its starting location
+                    this.selectedShape.reset();
+                    this.selectedShape = null;
+                }
+
                 //Handle when the mouse clicks on the screen
                 click(event){
                     var coordinates = this.convert(event); //Convert to canvas coordinates
@@ -1085,8 +1110,9 @@
                             break;
                         }
 
-                        //If one of the squares didn't have a grid square, do nothing
+                        //If one of the squares didn't have a grid square, just unselect the selected shape
                         if(!valid){
+                            this.unselectShape()
                             return;
                         }
 
@@ -1180,6 +1206,10 @@
                     }
                 }
 
+                rightclick(event){
+                    this.unselectShape();
+                }
+
                 //Takes in an object and sees if the curser clicked on it
                 pointClicked(object, curser){
                     var xDistance = Math.abs(object.loc[0]-curser[0]);
@@ -1232,6 +1262,14 @@
                     var x = -1 + 2*realX/rect.width;
                     var y = -1 + 2*(rect.height-realY)/rect.height;
                     return [x,y];
+                }
+
+                //Press enter key
+                press(event){
+                    //If the player pressed enter, submit
+                    if(String.fromCharCode(event.keyCode) == String.fromCharCode(13) && this.allQuestions[this.question].answered >= 3){
+                        this.submit("");
+                    }
                 }
 
                 //Update every object every frame
@@ -1292,6 +1330,13 @@
                 static mouseMove(event){
                     mymain.move(event);
                 }
+                static rightClick(event){
+                    event.preventDefault();
+                    mymain.rightclick(event);
+                }
+                static keyPress(event){
+                    mymain.press(event);
+                }
 
                 //Do this loop every frame
                 static mainLoop(){
@@ -1325,7 +1370,7 @@
                 position: fixed;
                 transform:translate(-50%, -50%);
                 top: 17%;
-                left: 35%;
+                left: 36%;
                 line-height: 0;
             }
             div.flexForBadPackets{
@@ -1429,6 +1474,7 @@
                     canvas.addEventListener("click", main.leftClick);
                     canvas.addEventListener("touchstart", main.leftClick); //For mobile devices
                     canvas.addEventListener("mousemove", main.mouseMove);
+                    canvas.addEventListener("contextmenu", main.rightClick);
                     requestAnimationFrame(main.mainLoop);
 
                     //Save the score and return to the menu
