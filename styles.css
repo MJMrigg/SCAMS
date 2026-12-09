@@ -22,6 +22,7 @@
     }
     div.profileMenu{
         height: 55%;
+        min-height: max-content;
     }
     input.number{
         width: 50px;
@@ -75,6 +76,7 @@
     }
     div.profileMenu{
         height: 81%;
+        min-height: max-content;
     }
     input.number{
         width: 23px;
@@ -124,6 +126,7 @@ div.menu{
     padding-left: 10px;
     margin-top: 5px;
     margin-bottom: 5px;
+    min-height: max-content;
 }
 div.profileMenu{
     width: 85%;
@@ -137,6 +140,7 @@ div.profileMenu{
     padding-left: 10px;
     margin-top: 5px;
     margin-bottom: 5px;
+    min-height: max-content;
 }
 div.form{
     width: 75%;
@@ -322,6 +326,7 @@ div.forVishing{
     height: auto; 
     border: 10px solid #000; 
     background: lightgrey;
+    margin-top: 5px;
 }
 div.vishingBox{
     width: auto; 

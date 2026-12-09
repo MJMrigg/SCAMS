@@ -400,14 +400,14 @@ app.post("/getVishing", async(request,response) =>{
     var dbCollection = "VishingBank"
     const db = client.db(dataBase);
     const collection = db.collection(dbCollection);
-	var filter = {type: "voicemail"};
-  var startTime = Date.now(); //Get start and end times to calculate rtt
-	var questions = await collection.find(filter).toArray();
-  var endTime = Date.now();
-  var rtt = endTime - startTime;
-  questions.push(rtt); //Add server-database rtt to response
-	//return questions;
-	response.status(200).json(questions);
+    var filter = {type: "voicemail"};
+    var startTime = Date.now(); //Get start and end times to calculate rtt
+    var questions = await collection.find(filter).toArray();
+    var endTime = Date.now();
+    var rtt = endTime - startTime;
+    questions.push(rtt); //Add server-database rtt to response
+    //return questions;
+    response.status(200).json(questions);
   }catch(err){
     console.error(`[Error] ${err}`);
     response.status(500).send({Error: "Error, something went wrong."});

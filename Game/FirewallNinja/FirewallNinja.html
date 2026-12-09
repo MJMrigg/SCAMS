@@ -36,8 +36,8 @@
             
             //Take in the amount of points the score should change by, change the score, and update the score on the scren
             updateScore(change) {
-                this.score += change;
-                this.totalScore += change;
+                this.score = Math.max(this.score + change, 0);
+                this.totalScore = Math.max(this.totalScore + change, 0);
                 document.getElementById("score").textContent = "Score: " + this.score + " | Lives: " + this.lives + " | Total Score: " + this.totalScore;
             }
             
