@@ -179,6 +179,8 @@ class main{
         this.objectCounter = 0; //There are no objects on the screen
         this.stage = JSON.parse(sessionStorage.getItem("level1Stage"))+1; //Get the stage from session storage
         this.maxStages = JSON.parse(sessionStorage.getItem("learningPlan")).maxSmishing; //Get max stage in learning plan
+        this.maxScore = 0; //Number of maximum possible points the player can accrue
+        this.currentScore = 0; //The score for the level
         //Check if this game is in the learning plan
         if(this.stage >= this.maxStages){
             alert("This game is not in your learning plan. Returning to the menu.");
@@ -216,7 +218,7 @@ class main{
         //Update the stage number or handle if this is the tutorial
         if(this.stage > 0){ //If this is an actual level
             document.getElementById("stage").innerText = "Message "+this.stage+"/"+this.maxStages;
-            document.getElementById("score").innerText = "Current Score: "+JSON.parse(sessionStorage.getItem("currentScore"));
+            document.getElementById("score").innerText = "Current Score: "+this.currentScore;
             this.tutorial = false;
             canvas.style.backgroundImage = "url('srcimgs/stage"+this.stage+".png')"; //Set background image
             //Set the text on the submit button based on if this the current stage or a previous one
@@ -273,6 +275,48 @@ class main{
         this.losingText = question.losingText;
         this.takeaway = question.takeaway;
 	    this.renderAll();
+
+        //Add the number of real arrows to the max possible score
+        this.maxScore += this.realPoints;
+
+        //Use the current score to calculate how many hints should be given
+        var scaffolding = this.currentScore / this.maxScore;
+        //Display hints regardless of how well the user did for the earlier stages to seem like scaffolding
+        if(this.stage < 5){
+            scaffolding = Math.min(scaffolding, (this.stage / 5));
+        }
+
+        //Display different types of hints based on how low the scaffolding is
+        var hint = "";
+        if(scaffolding < 0.8){
+            hint += "Remember to look for things that may seem to good to be true";
+        }
+        if(scaffolding < 0.6){
+            hint += ", claims to be big names";
+        }
+        if(scaffolding < 0.4){
+            hint += ", strange links or strange link suffixes";
+        }
+        if(scaffolding < 0.2){
+            hint += ", unknown or strange phone numbers";
+        }
+
+        //Reformat the hint to include the final conjunction
+        var parts = hint.split(",");
+        var finalHint = "";
+        if(parts.length <= 1){
+            finalHint = hint;
+        }else{
+            for(var i = 0; i < parts.length - 1; i++){
+                finalHint += (parts[i] + ",");
+            }
+            finalHint += " or";
+            finalHint += parts[parts.length - 1];
+        }
+
+        //Add the hint to the screen
+        document.getElementById("hint").innerText = (finalHint + ".");
+        
     }
     addObject(type, prefab, loc, rot, scale){
         //Take in object type, its prefab code, and vertex coordinates, create the object, render, and return it
@@ -494,8 +538,9 @@ class main{
         }
 
         //Update the player's score
-        var currentScore = JSON.parse(sessionStorage.getItem("currentScore")) + this.pointsFound;
+        var currentScore = this.pointsFound;
         sessionStorage.setItem("currentScore", JSON.stringify(currentScore));
+        this.currentScore += currentScore;
 
         //If that was the final stage, send them back the menu
         if(this.stage >= this.maxStages){
